@@ -57,7 +57,15 @@ class TagRenderer {
 			return $this->showErrors( $errorMessages, $parser );
 		}
 
-		$content = $tagHandler->getRenderedContent( $processedInput, $processedParams, $parser, $frame );
+		if ( $tagHandler instanceof IStructuredTagHandler ) {
+			$content = TagOutputApplier::applyToParser(
+				$tagHandler->getOutput( $processedInput, $processedParams, TagContext::newFromParser( $parser ) ),
+				$parser,
+				$frame
+			);
+		} else {
+			$content = $tagHandler->getRenderedContent( $processedInput, $processedParams, $parser, $frame );
+		}
 		$modules = $this->tag->getResourceLoaderModules();
 		if ( is_array( $modules ) ) {
 			$parser->getOutput()->addModules( $modules );
