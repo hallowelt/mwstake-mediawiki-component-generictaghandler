@@ -55,6 +55,33 @@ usually needs from it:
 The handler of a tag (`ITag::getHandler()`) is created once per request and reused for all
 occurrences of the tag.
 
+## Structured output
+
+Instead of returning HTML from `getRenderedContent()` and writing metadata into the parser output
+yourself, a handler can extend `StructuredTagHandler` and return a `TagOutput`:
+
+```php
+class MyHandler extends StructuredTagHandler {
+	public function getOutput( string $input, array $params, TagContext $context ): TagOutput {
+		$source = Title::newFromText( $params['source'] );
+		return TagOutput::newFromHtml( '<div class="my-tag">' )
+			->addWikitext( '{{MyTemplate|' . $params['value'] . '}}' )
+			->addText( $context->getPage()->getDBkey() )
+			->addHtml( '</div>' )
+			->addModules( [ 'ext.myExtension' ] )
+			// Re-render the page when the source page changes
+			->addDependency( $source, $source->getId(), $source->getLatestRevID() )
+			->limitCacheExpiry( 3600 )
+			->addTrackingCategory( 'my-tracking-category' );
+	}
+}
+```
+
+The parts (HTML, wikitext, escaped text) are rendered in order. The generic tag handler applies
+the metadata (modules, module styles, JS config variables, dependencies, cache expiry, tracking
+categories, recorded parser options) to the parser output. Handlers do not touch the parser,
+so the same handler can also be used for Parsoid.
+
 ## Exclude tags
 
 To disable tags for a setup without unloading their extension, configure the
