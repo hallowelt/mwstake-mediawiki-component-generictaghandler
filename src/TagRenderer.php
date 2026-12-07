@@ -20,6 +20,10 @@ use OOUI\MessageWidget;
 use StatusValue;
 
 class TagRenderer {
+
+	/** Created on first use, then reused for all occurrences of the tag */
+	private ?ITagHandler $tagHandler = null;
+
 	public function __construct(
 		private readonly ParserFactory $parserFactory,
 		private readonly InputProcessor $inputProcessor,
@@ -37,7 +41,7 @@ class TagRenderer {
 	 * @throws Exception
 	 */
 	public function doRender( ?string $input, array $args, Parser $parser, PPFrame $frame ): array|string {
-		$tagHandler = $this->tag->getHandler( $this->services );
+		$tagHandler = $this->getTagHandler();
 		$processedInput = $this->processInput( $input, $parser, $frame );
 		$args = $this->processArgs( $args, $parser, $frame );
 		$status = $this->validateParams( $args );
@@ -74,6 +78,14 @@ class TagRenderer {
 			$content,
 			MarkerType::KEY => (string)$this->tag->getMarkerType()
 		];
+	}
+
+	/**
+	 * @return ITagHandler
+	 */
+	private function getTagHandler(): ITagHandler {
+		$this->tagHandler ??= $this->tag->getHandler( $this->services );
+		return $this->tagHandler;
 	}
 
 	/**
