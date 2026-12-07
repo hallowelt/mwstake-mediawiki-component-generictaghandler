@@ -40,6 +40,21 @@ $registry = \MediaWiki\MediaWikiServices::getInstance()->getService( 'MWStake.Ge
 $registry->register( new MyTag( ... ) );
 ```
 
+## Render context
+
+A tag handler gets the `Parser`. `TagContext::newFromParser( $parser )` collects what a handler
+usually needs from it:
+
+* `getPage()`: the page being parsed
+* `getUser()`: the user of the parser options. The output is cached for all users with the same
+  parser options, so do not use other users (e.g. the user of the web request)
+* `getTargetLanguage()`: the language of the output; use it for messages
+* `getPageText()`: the wikitext of the revision being parsed; during a preview, the unsaved text
+* `getRevisionId()`: the ID of that revision, `null` if it is not saved yet
+
+The handler of a tag (`ITag::getHandler()`) is created once per request and reused for all
+occurrences of the tag.
+
 ## Exclude tags
 
 To disable tags for a setup without unloading their extension, configure the
