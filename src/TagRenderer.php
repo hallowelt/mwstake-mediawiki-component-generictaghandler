@@ -3,10 +3,10 @@
 namespace MWStake\MediaWiki\Component\GenericTagHandler;
 
 use Exception;
+use MediaWiki\Exception\MWExceptionHandler;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
-use MediaWiki\Output\OutputPage;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserFactory;
 use MediaWiki\Parser\ParserOptions;
@@ -15,11 +15,13 @@ use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Title\Title;
 use MediaWiki\User\UserIdentity;
 use MWStake\MediaWiki\Component\InputProcessor\Runner as InputProcessor;
-use OOUI\HtmlSnippet;
-use OOUI\MessageWidget;
 use StatusValue;
+use Throwable;
 
 class TagRenderer {
+
+	/** Message key of the tracking category of pages with tags that could not be rendered */
+	public const ERROR_CATEGORY = 'generictaghandler-error-category';
 
 	/** Created on first use, then reused for all occurrences of the tag */
 	private ?ITagHandler $tagHandler = null;
@@ -41,6 +43,25 @@ class TagRenderer {
 	 * @throws Exception
 	 */
 	public function doRender( ?string $input, array $args, Parser $parser, PPFrame $frame ): array|string {
+		try {
+			return $this->renderTag( $input, $args, $parser, $frame );
+		} catch ( Throwable $e ) {
+			// A faulty tag must not break the whole page
+			MWExceptionHandler::logException( $e, MWExceptionHandler::CAUGHT_BY_OTHER, [
+				'tag' => $this->tag->getTagNames()[0] ?? '',
+			] );
+			return $this->showErrors( [ $parser->msg( 'generictaghandler-error-exception' )->text() ], $parser );
+		}
+	}
+
+	/**
+	 * @param string|null $input
+	 * @param array $args
+	 * @param Parser $parser
+	 * @param PPFrame $frame
+	 * @return array|string
+	 */
+	private function renderTag( ?string $input, array $args, Parser $parser, PPFrame $frame ): array|string {
 		$tagHandler = $this->getTagHandler();
 		$processedInput = $this->processInput( $input, $parser, $frame );
 		$args = $this->processArgs( $args, $parser, $frame );
@@ -51,8 +72,11 @@ class TagRenderer {
 			$errors = $status->getMessages( 'error' );
 			$errorMessages = [];
 			foreach ( $errors as $error ) {
-				$msg = Message::newFromSpecifier( $error );
-				$errorMessages[] = $msg->text();
+				// The page language, not the user language: the result goes to the parser cache
+				$errorMessages[] = Message::newFromSpecifier( $error )
+					->inLanguage( $parser->getTargetLanguage() )
+					->page( $parser->getPage() )
+					->text();
 			}
 			return $this->showErrors( $errorMessages, $parser );
 		}
@@ -188,22 +212,16 @@ class TagRenderer {
 	 * @return string
 	 */
 	private function showErrors( array $messages, Parser $parser ): string {
-		OutputPage::setupOOUI();
-		$parser->getOutput()->setEnableOOUI( true );
+		$parser->addTrackingCategory( self::ERROR_CATEGORY );
+		// A plain Codex message box instead of an OOUI widget, which needs OOUI on the page
+		$parser->getOutput()->addModuleStyles( [ 'mediawiki.codex.messagebox.styles' ] );
 		$errorMsg = $parser->msg( 'generictaghandler-error', $this->tag->getTagNames()[0] );
-		$html = Html::openElement( 'div' );
-		$html .= Html::element( 'span', [], $errorMsg->text() );
+		$html = Html::element( 'span', [], $errorMsg->text() );
 		$html .= Html::openElement( 'ul' );
 		foreach ( $messages as $message ) {
 			$html .= Html::element( 'li', [], $message );
 		}
 		$html .= Html::closeElement( 'ul' );
-		$html .= Html::closeElement( 'div' );
-
-		$message = new MessageWidget( [
-			'label' => new HtmlSnippet( $html ),
-			'type' => 'error'
-		] );
-		return $message->toString();
+		return Html::errorBox( $html, '', 'mwstake-components-generictaghandler-error' );
 	}
 }
