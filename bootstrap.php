@@ -10,6 +10,7 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	->register( 'generictaghandler', static function () {
 		$GLOBALS['wgServiceWiringFiles'][] = __DIR__ . '/includes/ServiceWiring.php';
 		$GLOBALS['wgMessagesDirs']['mwstake-component-generictaghandler'] = __DIR__ . '/i18n';
+		$GLOBALS['wgTrackingCategories'][] = 'generictaghandler-error-category';
 
 		$GLOBALS['wgHooks']['ParserFirstCallInit'][] = static function ( \Parser $parser ) {
 			if ( MW_ENTRY_POINT === 'load' || defined( 'MW_QUIBBLE_CI' ) ) {
