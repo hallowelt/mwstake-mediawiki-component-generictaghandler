@@ -4,5 +4,8 @@
 			"Hallo Welt! GmbH"
 		]
 	},
-	"generictaghandler-error": "Error message when a tag cannot be rendered."
+	"generictaghandler-error": "Error message when a tag cannot be rendered.",
+	"generictaghandler-error-exception": "Shown in the error box of {{msg-mw|generictaghandler-error}} when the tag handler failed with an exception. The details are in the server log.",
+	"generictaghandler-error-category": "Name of the tracking category of pages with tags that could not be rendered.",
+	"generictaghandler-error-category-desc": "Description of the tracking category {{msg-mw|generictaghandler-error-category}} on [[Special:TrackingCategories]]."
 }

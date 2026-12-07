@@ -4,5 +4,8 @@
 			"Hallo Welt! GmbH"
 		]
 	},
-	"generictaghandler-error": "Cannot render tag \"$1\""
+	"generictaghandler-error": "Cannot render tag \"$1\"",
+	"generictaghandler-error-exception": "An internal error occurred. The error was logged.",
+	"generictaghandler-error-category": "Pages with tag errors",
+	"generictaghandler-error-category-desc": "The page contains a tag that could not be rendered: invalid parameters or an internal error."
 }

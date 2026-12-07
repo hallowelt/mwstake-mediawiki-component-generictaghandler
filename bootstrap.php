@@ -10,6 +10,7 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	->register( 'generictaghandler', static function () {
 		$GLOBALS['wgServiceWiringFiles'][] = __DIR__ . '/includes/ServiceWiring.php';
 		$GLOBALS['wgMessagesDirs']['mwstake-component-generictaghandler'] = __DIR__ . '/i18n';
+		$GLOBALS['wgTrackingCategories'][] = 'generictaghandler-error-category';
 
 		$GLOBALS['wgHooks']['ParserFirstCallInit'][] = static function ( \Parser $parser ) {
 			if ( MW_ENTRY_POINT === 'load' || defined( 'MW_QUIBBLE_CI' ) ) {
@@ -28,6 +29,19 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 			}
 
 			return true;
+		};
+		// Native Parsoid rendering of the tags implementing IParsoidTag
+		$GLOBALS['wgHooks']['MediaWikiServices'][] = static function ( \MediaWiki\MediaWikiServices $services ) {
+			$services->addServiceManipulator(
+				'ParsoidSiteConfig',
+				static function ( \Wikimedia\Parsoid\Config\SiteConfig $siteConfig, $services ) {
+					$siteConfig->registerExtensionModule( [
+						'class' => \MWStake\MediaWiki\Component\GenericTagHandler\Parsoid\ParsoidModule::class,
+						'services' => [ 'MWStake.GenericTagHandler.TagFactory' ],
+						'args' => [ $services ],
+					] );
+				}
+			);
 		};
 		$GLOBALS['mwsgGenericTagRegistry'] = [];
 		$GLOBALS['mwsgGenericTagExcludeList'] ??= [];
