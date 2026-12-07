@@ -188,8 +188,20 @@ class TagRenderer {
 	 * @return array
 	 */
 	private function makeWrapperAttributes( string $input, array $args ) {
+		return self::makeWrapperAttributesForTag( $this->tag, $input, $args );
+	}
+
+	/**
+	 * Attributes of the container element of a tag, also used in Parsoid
+	 *
+	 * @param ITag $tag
+	 * @param string $input Source of the body
+	 * @param array $args
+	 * @return array
+	 */
+	public static function makeWrapperAttributesForTag( ITag $tag, string $input, array $args ): array {
 		$cssClasses = [ 'mwstake-components-generictaghandler-tag' ];
-		foreach ( $this->tag->getTagNames() as $tagName ) {
+		foreach ( $tag->getTagNames() as $tagName ) {
 			$cssClasses[] = Sanitizer::escapeClass( "mwstake-components-generictaghandler-tag-$tagName" );
 		}
 
@@ -216,7 +228,19 @@ class TagRenderer {
 		// A plain Codex message box instead of an OOUI widget, which needs OOUI on the page
 		$parser->getOutput()->addModuleStyles( [ 'mediawiki.codex.messagebox.styles' ] );
 		$errorMsg = $parser->msg( 'generictaghandler-error', $this->tag->getTagNames()[0] );
-		$html = Html::element( 'span', [], $errorMsg->text() );
+		return self::makeErrorHtml( $errorMsg->text(), $messages );
+	}
+
+	/**
+	 * Error box of a tag, also used in Parsoid. Needs the module styles
+	 * "mediawiki.codex.messagebox.styles".
+	 *
+	 * @param string $heading Plain text
+	 * @param string[] $messages Plain text
+	 * @return string
+	 */
+	public static function makeErrorHtml( string $heading, array $messages ): string {
+		$html = Html::element( 'span', [], $heading );
 		$html .= Html::openElement( 'ul' );
 		foreach ( $messages as $message ) {
 			$html .= Html::element( 'li', [], $message );

@@ -30,6 +30,19 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 
 			return true;
 		};
+		// Native Parsoid rendering of the tags implementing IParsoidTag
+		$GLOBALS['wgHooks']['MediaWikiServices'][] = static function ( \MediaWiki\MediaWikiServices $services ) {
+			$services->addServiceManipulator(
+				'ParsoidSiteConfig',
+				static function ( \Wikimedia\Parsoid\Config\SiteConfig $siteConfig, $services ) {
+					$siteConfig->registerExtensionModule( [
+						'class' => \MWStake\MediaWiki\Component\GenericTagHandler\Parsoid\ParsoidModule::class,
+						'services' => [ 'MWStake.GenericTagHandler.TagFactory' ],
+						'args' => [ $services ],
+					] );
+				}
+			);
+		};
 		$GLOBALS['mwsgGenericTagRegistry'] = [];
 		$GLOBALS['mwsgGenericTagExcludeList'] ??= [];
 

@@ -4,11 +4,16 @@ namespace MWStake\MediaWiki\Component\GenericTagHandler;
 
 use MediaWiki\Content\TextContent;
 use MediaWiki\Language\Language;
+use MediaWiki\Languages\LanguageFactory;
 use MediaWiki\Page\PageReference;
 use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\Parsoid\Config\PageConfig;
 use MediaWiki\Revision\SlotRecord;
+use MediaWiki\Title\TitleFactory;
 use MediaWiki\User\UserIdentity;
+use MediaWiki\User\UserIdentityValue;
 use Throwable;
+use Wikimedia\Parsoid\Ext\ParsoidExtensionAPI;
 
 /**
  * What a tag is rendered for: the page, the user, the language and the content of the page being
@@ -61,6 +66,37 @@ class TagContext {
 			$parser->getTargetLanguage(),
 			$pageText,
 			$revisionId
+		);
+	}
+
+	/**
+	 * Context in Parsoid. The user is the one of the parser options Parsoid uses, which is
+	 * usually anonymous (also in the visual editor).
+	 *
+	 * @param ParsoidExtensionAPI $extApi
+	 * @param TitleFactory $titleFactory
+	 * @param LanguageFactory $languageFactory
+	 * @return self
+	 */
+	public static function newFromParsoid(
+		ParsoidExtensionAPI $extApi, TitleFactory $titleFactory, LanguageFactory $languageFactory
+	): self {
+		$pageConfig = $extApi->getPageConfig();
+		$user = $pageConfig instanceof PageConfig
+			? $pageConfig->getParserOptions()->getUserIdentity()
+			: new UserIdentityValue( 0, '127.0.0.1' );
+		$pageText = null;
+		try {
+			$pageText = $pageConfig->getRevisionContent()?->getContent( SlotRecord::MAIN );
+		} catch ( Throwable ) {
+			// No content, or no main slot
+		}
+		return new self(
+			$titleFactory->newFromLinkTarget( $pageConfig->getLinkTarget() ),
+			$user,
+			$languageFactory->getLanguage( $pageConfig->getPageLanguageBcp47() ),
+			$pageText,
+			$pageConfig->getRevisionId() ?: null
 		);
 	}
 

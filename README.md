@@ -64,10 +64,9 @@ yourself, a handler can extend `StructuredTagHandler` and return a `TagOutput`:
 class MyHandler extends StructuredTagHandler {
 	public function getOutput( string $input, array $params, TagContext $context ): TagOutput {
 		$source = Title::newFromText( $params['source'] );
-		return TagOutput::newFromHtml( '<div class="my-tag">' )
+		return TagOutput::newFromHtml( '<strong class="my-tag">' . (int)$params['count'] . '</strong>' )
 			->addWikitext( '{{MyTemplate|' . $params['value'] . '}}' )
 			->addText( $context->getPage()->getDBkey() )
-			->addHtml( '</div>' )
 			->addModules( [ 'ext.myExtension' ] )
 			// Re-render the page when the source page changes
 			->addDependency( $source, $source->getId(), $source->getLatestRevID() )
@@ -80,7 +79,37 @@ class MyHandler extends StructuredTagHandler {
 The parts (HTML, wikitext, escaped text) are rendered in order. The generic tag handler applies
 the metadata (modules, module styles, JS config variables, dependencies, cache expiry, tracking
 categories, recorded parser options) to the parser output. Handlers do not touch the parser,
-so the same handler can also be used for Parsoid.
+so the same handler can also be used for Parsoid. Each HTML part must be balanced (close all
+elements it opens): Parsoid converts each part into DOM nodes on its own.
+
+## Parsoid
+
+By default, Parsoid calls the legacy parser for the tags. To render a tag natively in Parsoid,
+implement `IParsoidTag` and use a handler that implements `IStructuredTagHandler` (e.g. by
+extending `StructuredTagHandler`):
+
+```php
+class MyTag extends GenericTag implements IParsoidTag {
+	// ...
+	public function getParsoidOptions(): array {
+		// Options of the tag for Parsoid, see Wikimedia\Parsoid\Ext\ExtensionModule
+		return [ 'html2wt' => [ 'format' => 'block' ] ];
+	}
+}
+```
+
+The tag is then rendered with the same `getOutput()` as in the legacy parser, with the same
+validation, error messages, modules and container element. The wikitext is restored from the
+`data-mw` attribute Parsoid adds, so the tag can be edited in the visual editor.
+
+Differences to the legacy parser:
+
+* Arguments: templates and template arguments are expanded (if the tag parses arguments), but the
+  values are not converted to HTML.
+* Wikitext (body and wikitext parts): a single line is parsed inline, multiple lines as blocks
+  (tables, lists, paragraphs), unless the container element is a `span`.
+* `TagContext::getUser()` is the user of the parser options Parsoid uses, which is usually
+  anonymous, also in the visual editor.
 
 ## Exclude tags
 
